@@ -1,17 +1,15 @@
 
 // ==========================================
-// MEDASSIST - MAIN JAVASCRIPT
+// DOM ELEMENTS
 // ==========================================
 
-
-// HTML ELEMENTS
 const medicineForm = document.getElementById("medicineForm");
 const medicineList = document.getElementById("medicineList");
 const reminderList = document.getElementById("reminderList");
 
 
 // ==========================================
-// 1. ADD MEDICINE
+// ADD MEDICINE
 // ==========================================
 
 if (medicineForm) {
@@ -22,31 +20,31 @@ if (medicineForm) {
 
         const name = document.getElementById("medicineName").value.trim();
         const dosage = document.getElementById("dosage").value.trim();
-        const time = document.getElementById("medicineTime").value;
-
-        if (!name || !dosage || !time) {
-            alert("Please fill in all medicine details.");
-            return;
-        }
+        const time = document.getElementById("time").value;
 
         try {
 
             const response = await fetch("/add_medicine", {
+
                 method: "POST",
+
                 headers: {
                     "Content-Type": "application/json"
                 },
+
                 body: JSON.stringify({
                     name: name,
                     dosage: dosage,
                     time: time
                 })
+
             });
 
             const result = await response.json();
 
             if (!response.ok) {
-                throw new Error(result.error || "Unable to add medicine.");
+                alert(result.error || "Unable to add medicine.");
+                return;
             }
 
             alert("Medicine added successfully!");
@@ -58,7 +56,7 @@ if (medicineForm) {
         } catch (error) {
 
             console.error("Add medicine error:", error);
-            alert(error.message);
+            alert("Something went wrong while adding medicine.");
 
         }
 
@@ -68,7 +66,7 @@ if (medicineForm) {
 
 
 // ==========================================
-// 2. LOAD MEDICINES FROM DATABASE
+// LOAD MEDICINES
 // ==========================================
 
 async function loadMedicines() {
@@ -77,28 +75,23 @@ async function loadMedicines() {
 
         const response = await fetch("/get_medicines");
 
-        if (!response.ok) {
-            throw new Error("Unable to load medicines.");
-        }
-
         const medicines = await response.json();
+
+        if (!response.ok) {
+            throw new Error("Unable to load medicines");
+        }
 
         displayMedicines(medicines);
         displayReminders(medicines);
         updateDashboard(medicines);
         updateReminderSummary(medicines);
 
+        // Load ML predictions
+        loadPredictions();
+
     } catch (error) {
 
-        console.error("Loading error:", error);
-
-        if (medicineList) {
-            medicineList.innerHTML = "<p>Unable to load medicines.</p>";
-        }
-
-        if (reminderList) {
-            reminderList.innerHTML = "<p>Unable to load reminders.</p>";
-        }
+        console.error("Load medicines error:", error);
 
     }
 
@@ -106,25 +99,19 @@ async function loadMedicines() {
 
 
 // ==========================================
-// 3. DISPLAY MEDICINES
+// DISPLAY MEDICINES
 // ==========================================
 
 function displayMedicines(medicines) {
 
-    if (!medicineList) {
-        return;
-    }
+    if (!medicineList) return;
 
     medicineList.innerHTML = "";
 
     if (medicines.length === 0) {
 
         medicineList.innerHTML = `
-            <div class="schedule-placeholder">
-                <div class="placeholder-icon">💊</div>
-                <h3>No medicines added yet</h3>
-                <p>Add your first medicine using the form above.</p>
-            </div>
+            <p>No medicines added yet.</p>
         `;
 
         return;
@@ -133,36 +120,24 @@ function displayMedicines(medicines) {
     medicines.forEach(function(medicine) {
 
         const card = document.createElement("div");
+
         card.className = "medicine-card";
 
-        const details = document.createElement("div");
+        card.innerHTML = `
 
-        const name = document.createElement("h3");
-        name.textContent = medicine.name;
+            <h3>${escapeHTML(medicine.name)}</h3>
 
-        const dosage = document.createElement("p");
-        dosage.textContent = "Dosage: " + medicine.dosage;
+            <p>Dosage: ${escapeHTML(medicine.dosage)}</p>
 
-        const time = document.createElement("p");
-        time.textContent = "Reminder Time: " + medicine.time;
+            <p>Time: ${escapeHTML(medicine.time)}</p>
 
-        const status = document.createElement("p");
-        status.textContent = "Status: " + medicine.status;
+            <p>Status: ${escapeHTML(medicine.status)}</p>
 
-        details.appendChild(name);
-        details.appendChild(dosage);
-        details.appendChild(time);
-        details.appendChild(status);
+            <button onclick="deleteMedicine(${medicine.id})">
+                Delete
+            </button>
 
-        const deleteButton = document.createElement("button");
-        deleteButton.textContent = "Delete";
-
-        deleteButton.addEventListener("click", function() {
-            deleteMedicine(medicine.id);
-        });
-
-        card.appendChild(details);
-        card.appendChild(deleteButton);
+        `;
 
         medicineList.appendChild(card);
 
@@ -172,67 +147,63 @@ function displayMedicines(medicines) {
 
 
 // ==========================================
-// 4. DISPLAY REMINDERS
+// DISPLAY REMINDERS
 // ==========================================
 
 function displayReminders(medicines) {
 
-    if (!reminderList) {
-        return;
-    }
+    if (!reminderList) return;
 
     reminderList.innerHTML = "";
 
     if (medicines.length === 0) {
 
         reminderList.innerHTML = `
-            <div class="schedule-placeholder">
-                <div class="placeholder-icon">🔔</div>
-                <h3>No reminders available</h3>
-                <p>Add medicines and their reminder times to see your schedule here.</p>
-                <a href="/medicines" class="secondary-link">+ Add Medicine</a>
-            </div>
+            <p>No reminders available.</p>
         `;
 
         return;
     }
 
     const sortedMedicines = [...medicines].sort(function(a, b) {
+
         return a.time.localeCompare(b.time);
+
     });
 
     sortedMedicines.forEach(function(medicine) {
 
         const card = document.createElement("div");
+
         card.className = "reminder-card";
 
-        const details = document.createElement("div");
+        card.innerHTML = `
 
-        const name = document.createElement("h3");
-        name.textContent = medicine.name;
+            <h3>${escapeHTML(medicine.name)}</h3>
 
-        const dosage = document.createElement("p");
-        dosage.textContent = "Dosage: " + medicine.dosage;
+            <p>Dosage: ${escapeHTML(medicine.dosage)}</p>
 
-        const time = document.createElement("p");
-        time.textContent = "Scheduled time: " + medicine.time;
+            <p>Time: ${escapeHTML(medicine.time)}</p>
 
-        const status = document.createElement("p");
-        status.textContent = "Status: " + medicine.status;
+            <p>Status: ${escapeHTML(medicine.status)}</p>
 
-        details.appendChild(name);
-        details.appendChild(dosage);
-        details.appendChild(time);
-        details.appendChild(status);
+            <div class="reminder-actions">
 
-        const timeLabel = document.createElement("span");
-        timeLabel.textContent = medicine.time;
-        timeLabel.style.color = "#159e96";
-        timeLabel.style.fontWeight = "700";
-        timeLabel.style.fontSize = "12px";
+                <button onclick="updateMedicineStatus(${medicine.id}, 'Taken')">
+                    ✓ Taken
+                </button>
 
-        card.appendChild(details);
-        card.appendChild(timeLabel);
+                <button onclick="updateMedicineStatus(${medicine.id}, 'Snoozed')">
+                    Snooze
+                </button>
+
+                <button onclick="updateMedicineStatus(${medicine.id}, 'Missed')">
+                    ✕ Missed
+                </button>
+
+            </div>
+
+        `;
 
         reminderList.appendChild(card);
 
@@ -242,27 +213,28 @@ function displayReminders(medicines) {
 
 
 // ==========================================
-// 5. DELETE MEDICINE
+// DELETE MEDICINE
 // ==========================================
 
 async function deleteMedicine(id) {
 
-    const confirmDelete = confirm(
-        "Are you sure you want to delete this medicine?"
-    );
-
-    if (!confirmDelete) {
+    if (!confirm("Are you sure you want to delete this medicine?")) {
         return;
     }
 
     try {
 
-        const response = await fetch("/delete_medicine/" + id, {
+        const response = await fetch(`/delete_medicine/${id}`, {
+
             method: "DELETE"
+
         });
 
+        const result = await response.json();
+
         if (!response.ok) {
-            throw new Error("Unable to delete medicine.");
+            alert(result.error || "Unable to delete medicine.");
+            return;
         }
 
         alert("Medicine deleted successfully!");
@@ -272,7 +244,6 @@ async function deleteMedicine(id) {
     } catch (error) {
 
         console.error("Delete error:", error);
-        alert(error.message);
 
     }
 
@@ -280,35 +251,41 @@ async function deleteMedicine(id) {
 
 
 // ==========================================
-// 6. UPDATE MEDICINE STATUS
+// UPDATE MEDICINE STATUS
 // ==========================================
 
 async function updateMedicineStatus(id, status) {
 
     try {
 
-        const response = await fetch("/update_status/" + id, {
+        const response = await fetch(`/update_status/${id}`, {
+
             method: "PUT",
+
             headers: {
                 "Content-Type": "application/json"
             },
+
             body: JSON.stringify({
                 status: status
             })
+
         });
 
         const result = await response.json();
 
         if (!response.ok) {
-            throw new Error(result.error || "Unable to update status.");
+            alert(result.error || "Unable to update status.");
+            return;
         }
+
+        alert(result.message);
 
         loadMedicines();
 
     } catch (error) {
 
         console.error("Status update error:", error);
-        alert(error.message);
 
     }
 
@@ -316,80 +293,229 @@ async function updateMedicineStatus(id, status) {
 
 
 // ==========================================
-// 7. UPDATE DASHBOARD COUNTS
+// UPDATE DASHBOARD COUNTS
 // ==========================================
 
 function updateDashboard(medicines) {
 
-    const totalElement = document.getElementById("totalCount");
-    const takenElement = document.getElementById("takenCount");
-    const upcomingElement = document.getElementById("upcomingCount");
-    const missedElement = document.getElementById("missedCount");
+    const totalCount = document.getElementById("totalCount");
+    const takenCount = document.getElementById("takenCount");
+    const upcomingCount = document.getElementById("upcomingCount");
+    const missedCount = document.getElementById("missedCount");
 
-    const total = medicines.length;
+    if (totalCount) {
+        totalCount.textContent = medicines.length;
+    }
 
-    const taken = medicines.filter(function(medicine) {
-        return medicine.status === "Taken";
-    }).length;
+    if (takenCount) {
 
-    const missed = medicines.filter(function(medicine) {
-        return medicine.status === "Missed";
-    }).length;
+        takenCount.textContent = medicines.filter(
+            medicine => medicine.status === "Taken"
+        ).length;
 
-    const upcoming = medicines.filter(function(medicine) {
-        return medicine.status === "Upcoming" ||
-               medicine.status === "Snoozed";
-    }).length;
+    }
 
-    if (totalElement) totalElement.textContent = total;
-    if (takenElement) takenElement.textContent = taken;
-    if (upcomingElement) upcomingElement.textContent = upcoming;
-    if (missedElement) missedElement.textContent = missed;
+    if (upcomingCount) {
+
+        upcomingCount.textContent = medicines.filter(
+            medicine => medicine.status === "Upcoming"
+        ).length;
+
+    }
+
+    if (missedCount) {
+
+        missedCount.textContent = medicines.filter(
+            medicine => medicine.status === "Missed"
+        ).length;
+
+    }
 
 }
 
 
 // ==========================================
-// 8. UPDATE REMINDER PAGE COUNTS
+// UPDATE REMINDER SUMMARY
 // ==========================================
 
 function updateReminderSummary(medicines) {
 
-    const totalElement = document.getElementById("reminderTotal");
-    const upcomingElement = document.getElementById("reminderUpcoming");
+    const reminderCount = document.getElementById("reminderCount");
 
-    const total = medicines.length;
-
-    const upcoming = medicines.filter(function(medicine) {
-        return medicine.status === "Upcoming" ||
-               medicine.status === "Snoozed";
-    }).length;
-
-    if (totalElement) {
-        totalElement.textContent = total;
-    }
-
-    if (upcomingElement) {
-        upcomingElement.textContent = upcoming;
+    if (reminderCount) {
+        reminderCount.textContent = medicines.length;
     }
 
 }
 
 
 // ==========================================
-// 9. ALARM BUTTON ACTIONS
+// MACHINE LEARNING PREDICTIONS
 // ==========================================
 
-// These buttons will be connected to the
-// active alarm when we build the alarm engine.
+async function loadPredictions() {
 
-const takenButton = document.getElementById("takenButton");
-const snoozeButton = document.getElementById("snoozeButton");
-const missedButton = document.getElementById("missedButton");
+    const predictionList = document.getElementById("predictionList");
+
+    // This element exists only on the dashboard
+    if (!predictionList) return;
+
+    try {
+
+        predictionList.innerHTML = `
+            <div class="prediction-card">
+                <h3>Analysing medicine history...</h3>
+            </div>
+        `;
+
+        const response = await fetch("/get_predictions");
+
+        const predictions = await response.json();
+
+        if (!response.ok) {
+            throw new Error("Unable to load predictions");
+        }
+
+        displayPredictions(predictions);
+
+    } catch (error) {
+
+        console.error("Prediction error:", error);
+
+        predictionList.innerHTML = `
+            <div class="prediction-card">
+                <h3>Prediction unavailable</h3>
+                <p class="prediction-message">
+                    Unable to connect to the machine learning service.
+                    Please refresh the page and try again.
+                </p>
+            </div>
+        `;
+
+    }
+
+}
 
 
 // ==========================================
-// 10. INITIAL WEBSITE LOAD
+// DISPLAY MACHINE LEARNING RESULTS
 // ==========================================
 
-loadMedicines();
+function displayPredictions(predictions) {
+
+    const predictionList = document.getElementById("predictionList");
+
+    if (!predictionList) return;
+
+    predictionList.innerHTML = "";
+
+    if (!predictions || predictions.length === 0) {
+
+        predictionList.innerHTML = `
+            <div class="prediction-card">
+                <h3>No medicines found</h3>
+                <p class="prediction-message">
+                    Add a medicine to view its prediction.
+                </p>
+            </div>
+        `;
+
+        return;
+    }
+
+    predictions.forEach(function(prediction) {
+
+        const card = document.createElement("div");
+
+        card.className = "prediction-card";
+
+        let riskClass = "";
+
+        if (prediction.risk === "Low") {
+            riskClass = "risk-low";
+        }
+
+        else if (prediction.risk === "Medium") {
+            riskClass = "risk-medium";
+        }
+
+        else if (prediction.risk === "High") {
+            riskClass = "risk-high";
+        }
+
+        let probabilityText = "";
+
+        if (prediction.probability !== null) {
+
+            probabilityText = `
+                <p class="prediction-message">
+                    Predicted likelihood of missing a dose:
+                    <strong>${prediction.probability}%</strong>
+                </p>
+            `;
+
+        }
+
+        let modelStatus = prediction.model_trained
+            ? "Random Forest model trained"
+            : "Waiting for sufficient historical data";
+
+        card.innerHTML = `
+
+            <h3>${escapeHTML(prediction.medicine_name)}</h3>
+
+            <span class="risk-label ${riskClass}">
+                ${escapeHTML(prediction.risk)}
+            </span>
+
+            ${probabilityText}
+
+            <p class="prediction-message">
+                ${escapeHTML(prediction.message)}
+            </p>
+
+            <p class="prediction-note">
+                ${modelStatus}
+            </p>
+
+        `;
+
+        predictionList.appendChild(card);
+
+    });
+
+}
+
+
+// ==========================================
+// HTML SAFETY HELPER
+// ==========================================
+
+function escapeHTML(value) {
+
+    return String(value ?? "").replace(/[&<>"']/g, function(character) {
+
+        const entities = {
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            '"': "&quot;",
+            "'": "&#039;"
+        };
+
+        return entities[character];
+
+    });
+
+}
+
+
+// ==========================================
+// INITIALISE APPLICATION
+// ==========================================
+
+document.addEventListener("DOMContentLoaded", function() {
+
+    loadMedicines();
+
+});

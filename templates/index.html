@@ -4,6 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
     <title>MedAssist | Smart Medicine Reminder</title>
 
     <link rel="stylesheet"
@@ -11,8 +12,87 @@
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
           rel="stylesheet">
+
+    <style>
+        .prediction-section {
+            margin-top: 28px;
+        }
+
+        .prediction-heading {
+            margin-bottom: 18px;
+        }
+
+        .prediction-heading h2 {
+            font-size: 22px;
+            margin-bottom: 6px;
+        }
+
+        .prediction-heading p {
+            color: #777;
+            font-size: 14px;
+        }
+
+        .prediction-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 18px;
+        }
+
+        .prediction-card {
+            background: white;
+            border-radius: 14px;
+            padding: 22px;
+            border: 1px solid #eee;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.04);
+        }
+
+        .prediction-card h3 {
+            margin-bottom: 12px;
+            font-size: 18px;
+        }
+
+        .risk-label {
+            display: inline-block;
+            padding: 7px 13px;
+            border-radius: 20px;
+            font-size: 13px;
+            font-weight: 600;
+            margin-bottom: 12px;
+            background: #f1f1f1;
+            color: #555;
+        }
+
+        .risk-low {
+            background: #e4f7eb;
+            color: #218344;
+        }
+
+        .risk-medium {
+            background: #fff3d9;
+            color: #a56a00;
+        }
+
+        .risk-high {
+            background: #ffe5e5;
+            color: #c62828;
+        }
+
+        .prediction-message {
+            font-size: 14px;
+            color: #666;
+            line-height: 1.6;
+        }
+
+        .prediction-note {
+            margin-top: 16px;
+            font-size: 12px;
+            color: #888;
+            line-height: 1.5;
+        }
+    </style>
 </head>
 
 <body>
@@ -33,6 +113,7 @@
         <p class="menu-heading">MENU</p>
 
         <nav class="sidebar-nav">
+
             <a href="/" class="nav-link active">
                 <span>▦</span> Dashboard
             </a>
@@ -44,9 +125,11 @@
             <a href="/reminders" class="nav-link">
                 <span>◷</span> Reminders
             </a>
+
         </nav>
 
         <div class="sidebar-bottom">
+
             <div class="help-card">
                 <div class="help-icon">♥</div>
                 <h3>Stay Healthy!</h3>
@@ -54,6 +137,7 @@
             </div>
 
             <p class="sidebar-footer">MedAssist © 2026</p>
+
         </div>
 
     </aside>
@@ -64,6 +148,7 @@
 
         <!-- TOP BAR -->
         <header class="topbar">
+
             <div>
                 <p class="breadcrumb">Pages / Dashboard</p>
                 <h2>Dashboard</h2>
@@ -76,6 +161,7 @@
                     <span>Your health matters</span>
                 </div>
             </div>
+
         </header>
 
 
@@ -83,7 +169,10 @@
         <section class="welcome-banner">
 
             <div class="welcome-text">
-                <span class="welcome-tag">YOUR PERSONAL HEALTH COMPANION</span>
+
+                <span class="welcome-tag">
+                    YOUR PERSONAL HEALTH COMPANION
+                </span>
 
                 <h1>Take control of your health.</h1>
 
@@ -95,14 +184,17 @@
                 <a href="/medicines" class="primary-link">
                     Manage Medicines →
                 </a>
+
             </div>
 
             <div class="welcome-illustration">
+
                 <div class="illustration-circle">
                     <span>💊</span>
                     <span class="floating-heart">♥</span>
                     <span class="floating-plus">✚</span>
                 </div>
+
             </div>
 
         </section>
@@ -112,11 +204,14 @@
         <section class="overview-section">
 
             <div class="section-heading">
+
                 <div>
                     <h2>Today's Overview</h2>
                     <p>Keep track of your medicine routine.</p>
                 </div>
+
                 <span class="today-label">DAILY SUMMARY</span>
+
             </div>
 
             <div class="stats-grid">
@@ -150,6 +245,7 @@
                 </div>
 
             </div>
+
         </section>
 
 
@@ -159,24 +255,31 @@
             <div class="dashboard-panel schedule-panel">
 
                 <div class="panel-heading">
+
                     <div>
                         <h2>Medicine Schedule</h2>
                         <p>Your medicine overview</p>
                     </div>
 
                     <a href="/medicines">View All →</a>
+
                 </div>
 
                 <div class="schedule-placeholder">
+
                     <div class="placeholder-icon">💊</div>
+
                     <h3>Your medicine schedule</h3>
+
                     <p>
                         Add your medicines to start managing
                         your daily schedule.
                     </p>
+
                     <a href="/medicines" class="secondary-link">
                         + Add Medicine
                     </a>
+
                 </div>
 
             </div>
@@ -185,15 +288,18 @@
             <div class="dashboard-panel reminder-panel">
 
                 <div class="panel-heading">
+
                     <div>
                         <h2>Next Reminder</h2>
                         <p>Stay on schedule</p>
                     </div>
 
                     <span class="reminder-icon">🔔</span>
+
                 </div>
 
                 <div class="next-reminder-content">
+
                     <div class="reminder-circle">⏰</div>
 
                     <h3>Never miss a dose</h3>
@@ -206,6 +312,7 @@
                     <a href="/reminders" class="secondary-link">
                         View Reminders →
                     </a>
+
                 </div>
 
             </div>
@@ -213,32 +320,51 @@
         </section>
 
 
-        <!-- AI FEATURE PREVIEW -->
-        <section class="ai-banner">
+        <!-- MACHINE LEARNING PREDICTIONS -->
+        <section class="prediction-section">
 
-            <div class="ai-icon">✧</div>
+            <div class="prediction-heading">
 
-            <div>
-                <span>SMART HEALTHCARE</span>
-                <h2>AI-Powered Medicine Adherence</h2>
+                <h2>✧ AI-Powered Medicine Adherence</h2>
+
                 <p>
-                    Discover how machine learning can help
-                    identify patterns in your medicine-taking habits.
+                    Machine learning analyses previous medicine-taking
+                    patterns to estimate the likelihood of missing a dose.
                 </p>
+
             </div>
 
-            <div class="ai-status">AI FEATURE</div>
+            <!-- JavaScript loads predictions here -->
+            <div id="predictionList" class="prediction-list">
+
+                <div class="prediction-card">
+                    <h3>Loading predictions...</h3>
+                    <p class="prediction-message">
+                        Please wait while we analyse your medicine history.
+                    </p>
+                </div>
+
+            </div>
+
+            <p class="prediction-note">
+                Predictions are estimates based on recorded medicine history.
+                They are not medical advice or a guarantee of future behaviour.
+            </p>
 
         </section>
 
 
+        <!-- FOOTER -->
         <footer class="page-footer">
+
             Made with care ♥ | MedAssist Medicine Reminder System
+
         </footer>
 
     </main>
 
 </div>
+
 
 <script src="{{ url_for('static', filename='script.js') }}"></script>
 
