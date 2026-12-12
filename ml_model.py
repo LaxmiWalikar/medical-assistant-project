@@ -1,6 +1,8 @@
 
 from datetime import datetime
 from collections import defaultdict
+import random
+import math
 
 from sklearn.ensemble import RandomForestClassifier
 
@@ -59,15 +61,27 @@ def build_demo_training_data():
     X = []
     y = []
 
+    rng = random.Random(42)
+
     for missed in range(7):
         for snoozed in range(4):
             for hour in range(24):
                 for day in range(7):
 
                     score = (
-                        missed * 2
-                        + snoozed
-                        + (1 if hour >= 20 else 0)
+                        -3.0
+                        + missed * 0.85
+                        + snoozed * 0.45
+                        + (hour - 12) * 0.04
+                        + (day - 3) * 0.08
+                    )
+
+                    probability = 1 / (
+                        1 + math.exp(-score)
+                    )
+
+                    label = (
+                        1 if rng.random() < probability else 0
                     )
 
                     X.append([
@@ -77,7 +91,7 @@ def build_demo_training_data():
                         day
                     ])
 
-                    y.append(1 if score >= 6 else 0)
+                    y.append(label)
 
     return X, y
 
@@ -86,11 +100,12 @@ def train_model(X, y):
     model = RandomForestClassifier(
         n_estimators=150,
         max_depth=8,
-        class_weight="balanced",
+        min_samples_leaf=8,
         random_state=42
     )
 
     model.fit(X, y)
+
     return model
 
 
@@ -183,7 +198,8 @@ def predict_missed_dose(
         result["prediction_source"] = "Real History"
 
         result["message"] = (
-            "Prediction generated from recorded medicine history."
+            "Prediction generated from recorded medicine history. "
+            "This model is experimental and not clinically validated."
         )
 
         return result
@@ -218,4 +234,3 @@ def predict_missed_dose(
         "probability": None,
         "message": "More historical medicine records are required."
     }
-
