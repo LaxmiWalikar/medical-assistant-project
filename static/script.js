@@ -13,31 +13,35 @@ const reminderList = document.getElementById("reminderList");
 // ==========================================
 
 if (medicineForm) {
-
     medicineForm.addEventListener("submit", async function(event) {
-
         event.preventDefault();
 
-        const name = document.getElementById("medicineName").value.trim();
-        const dosage = document.getElementById("dosage").value.trim();
-        const time = document.getElementById("time").value;
+        const nameInput = document.getElementById("medicineName");
+        const dosageInput = document.getElementById("dosage");
+        const timeInput = document.getElementById("medicineTime");
+
+        if (!nameInput || !dosageInput || !timeInput) {
+            console.error("Missing form input:", {
+                medicineName: !!nameInput,
+                dosage: !!dosageInput,
+                medicineTime: !!timeInput
+            });
+
+            alert("A medicine form field is missing. Check the HTML input IDs.");
+            return;
+        }
+
+        const name = nameInput.value.trim();
+        const dosage = dosageInput.value.trim();
+        const time = timeInput.value;
 
         try {
-
             const response = await fetch("/add_medicine", {
-
                 method: "POST",
-
                 headers: {
                     "Content-Type": "application/json"
                 },
-
-                body: JSON.stringify({
-                    name: name,
-                    dosage: dosage,
-                    time: time
-                })
-
+                body: JSON.stringify({ name, dosage, time })
             });
 
             const result = await response.json();
@@ -48,20 +52,14 @@ if (medicineForm) {
             }
 
             alert("Medicine added successfully!");
-
             medicineForm.reset();
-
             loadMedicines();
 
         } catch (error) {
-
             console.error("Add medicine error:", error);
             alert("Something went wrong while adding medicine.");
-
         }
-
     });
-
 }
 
 
@@ -70,31 +68,25 @@ if (medicineForm) {
 // ==========================================
 
 async function loadMedicines() {
-
     try {
-
         const response = await fetch("/get_medicines");
-
-        const medicines = await response.json();
 
         if (!response.ok) {
             throw new Error("Unable to load medicines");
         }
+
+        const medicines = await response.json();
 
         displayMedicines(medicines);
         displayReminders(medicines);
         updateDashboard(medicines);
         updateReminderSummary(medicines);
 
-        // Load ML predictions
         loadPredictions();
 
     } catch (error) {
-
         console.error("Load medicines error:", error);
-
     }
-
 }
 
 
@@ -103,46 +95,32 @@ async function loadMedicines() {
 // ==========================================
 
 function displayMedicines(medicines) {
-
     if (!medicineList) return;
 
     medicineList.innerHTML = "";
 
-    if (medicines.length === 0) {
-
-        medicineList.innerHTML = `
-            <p>No medicines added yet.</p>
-        `;
-
+    if (!medicines || medicines.length === 0) {
+        medicineList.innerHTML = "<p>No medicines added yet.</p>";
         return;
     }
 
     medicines.forEach(function(medicine) {
-
         const card = document.createElement("div");
-
         card.className = "medicine-card";
 
         card.innerHTML = `
-
             <h3>${escapeHTML(medicine.name)}</h3>
-
             <p>Dosage: ${escapeHTML(medicine.dosage)}</p>
-
             <p>Time: ${escapeHTML(medicine.time)}</p>
-
             <p>Status: ${escapeHTML(medicine.status)}</p>
 
-            <button onclick="deleteMedicine(${medicine.id})">
+            <button onclick="deleteMedicine(${Number(medicine.id)})">
                 Delete
             </button>
-
         `;
 
         medicineList.appendChild(card);
-
     });
-
 }
 
 
@@ -151,64 +129,46 @@ function displayMedicines(medicines) {
 // ==========================================
 
 function displayReminders(medicines) {
-
     if (!reminderList) return;
 
     reminderList.innerHTML = "";
 
-    if (medicines.length === 0) {
-
-        reminderList.innerHTML = `
-            <p>No reminders available.</p>
-        `;
-
+    if (!medicines || medicines.length === 0) {
+        reminderList.innerHTML = "<p>No reminders available.</p>";
         return;
     }
 
     const sortedMedicines = [...medicines].sort(function(a, b) {
-
         return a.time.localeCompare(b.time);
-
     });
 
     sortedMedicines.forEach(function(medicine) {
-
         const card = document.createElement("div");
-
         card.className = "reminder-card";
 
         card.innerHTML = `
-
             <h3>${escapeHTML(medicine.name)}</h3>
-
             <p>Dosage: ${escapeHTML(medicine.dosage)}</p>
-
             <p>Time: ${escapeHTML(medicine.time)}</p>
-
             <p>Status: ${escapeHTML(medicine.status)}</p>
 
             <div class="reminder-actions">
-
-                <button onclick="updateMedicineStatus(${medicine.id}, 'Taken')">
+                <button onclick="updateMedicineStatus(${Number(medicine.id)}, 'Taken')">
                     ✓ Taken
                 </button>
 
-                <button onclick="updateMedicineStatus(${medicine.id}, 'Snoozed')">
+                <button onclick="updateMedicineStatus(${Number(medicine.id)}, 'Snoozed')">
                     Snooze
                 </button>
 
-                <button onclick="updateMedicineStatus(${medicine.id}, 'Missed')">
+                <button onclick="updateMedicineStatus(${Number(medicine.id)}, 'Missed')">
                     ✕ Missed
                 </button>
-
             </div>
-
         `;
 
         reminderList.appendChild(card);
-
     });
-
 }
 
 
@@ -217,17 +177,13 @@ function displayReminders(medicines) {
 // ==========================================
 
 async function deleteMedicine(id) {
-
     if (!confirm("Are you sure you want to delete this medicine?")) {
         return;
     }
 
     try {
-
         const response = await fetch(`/delete_medicine/${id}`, {
-
             method: "DELETE"
-
         });
 
         const result = await response.json();
@@ -238,15 +194,11 @@ async function deleteMedicine(id) {
         }
 
         alert("Medicine deleted successfully!");
-
         loadMedicines();
 
     } catch (error) {
-
         console.error("Delete error:", error);
-
     }
-
 }
 
 
@@ -255,21 +207,15 @@ async function deleteMedicine(id) {
 // ==========================================
 
 async function updateMedicineStatus(id, status) {
-
     try {
-
         const response = await fetch(`/update_status/${id}`, {
-
             method: "PUT",
-
             headers: {
                 "Content-Type": "application/json"
             },
-
             body: JSON.stringify({
                 status: status
             })
-
         });
 
         const result = await response.json();
@@ -280,15 +226,11 @@ async function updateMedicineStatus(id, status) {
         }
 
         alert(result.message);
-
         loadMedicines();
 
     } catch (error) {
-
         console.error("Status update error:", error);
-
     }
-
 }
 
 
@@ -297,7 +239,6 @@ async function updateMedicineStatus(id, status) {
 // ==========================================
 
 function updateDashboard(medicines) {
-
     const totalCount = document.getElementById("totalCount");
     const takenCount = document.getElementById("takenCount");
     const upcomingCount = document.getElementById("upcomingCount");
@@ -308,29 +249,22 @@ function updateDashboard(medicines) {
     }
 
     if (takenCount) {
-
         takenCount.textContent = medicines.filter(
             medicine => medicine.status === "Taken"
         ).length;
-
     }
 
     if (upcomingCount) {
-
         upcomingCount.textContent = medicines.filter(
             medicine => medicine.status === "Upcoming"
         ).length;
-
     }
 
     if (missedCount) {
-
         missedCount.textContent = medicines.filter(
             medicine => medicine.status === "Missed"
         ).length;
-
     }
-
 }
 
 
@@ -339,70 +273,64 @@ function updateDashboard(medicines) {
 // ==========================================
 
 function updateReminderSummary(medicines) {
-
     const reminderCount = document.getElementById("reminderCount");
 
     if (reminderCount) {
         reminderCount.textContent = medicines.length;
     }
-
 }
 
 
 // ==========================================
-// MACHINE LEARNING PREDICTIONS
+// LOAD SYNTHETIC ML PREDICTIONS
 // ==========================================
 
 async function loadPredictions() {
-
     const predictionList = document.getElementById("predictionList");
 
-    // This element exists only on the dashboard
     if (!predictionList) return;
 
     try {
-
         predictionList.innerHTML = `
             <div class="prediction-card">
-                <h3>Analysing medicine history...</h3>
+                <h3>Loading synthetic demonstration predictions...</h3>
+                <p class="prediction-message">
+                    Please wait while the Random Forest model generates demonstration results.
+                </p>
             </div>
         `;
 
         const response = await fetch("/get_predictions");
 
-        const predictions = await response.json();
-
         if (!response.ok) {
-            throw new Error("Unable to load predictions");
+            throw new Error("Unable to load synthetic predictions");
         }
+
+        const predictions = await response.json();
 
         displayPredictions(predictions);
 
     } catch (error) {
-
         console.error("Prediction error:", error);
 
         predictionList.innerHTML = `
             <div class="prediction-card">
                 <h3>Prediction unavailable</h3>
                 <p class="prediction-message">
-                    Unable to connect to the machine learning service.
+                    Unable to connect to the synthetic ML prediction service.
                     Please refresh the page and try again.
                 </p>
             </div>
         `;
-
     }
-
 }
 
 
 // ==========================================
-// DISPLAY MACHINE LEARNING RESULTS
+// DISPLAY SYNTHETIC ML PREDICTIONS
 // ==========================================
 
 function displayPredictions(predictions) {
-
     const predictionList = document.getElementById("predictionList");
 
     if (!predictionList) return;
@@ -410,62 +338,57 @@ function displayPredictions(predictions) {
     predictionList.innerHTML = "";
 
     if (!predictions || predictions.length === 0) {
-
         predictionList.innerHTML = `
             <div class="prediction-card">
                 <h3>No medicines found</h3>
                 <p class="prediction-message">
-                    Add a medicine to view its prediction.
+                    Add a medicine to view its synthetic ML demonstration.
                 </p>
             </div>
         `;
-
         return;
     }
 
     predictions.forEach(function(prediction) {
-
         const card = document.createElement("div");
-
         card.className = "prediction-card";
+
+        const risk = prediction.risk || "Unavailable";
 
         let riskClass = "";
 
-        if (prediction.risk === "Low") {
+        if (risk === "Low") {
             riskClass = "risk-low";
-        }
-
-        else if (prediction.risk === "Medium") {
+        } else if (risk === "Medium") {
             riskClass = "risk-medium";
-        }
-
-        else if (prediction.risk === "High") {
+        } else if (risk === "High") {
             riskClass = "risk-high";
         }
 
-        let probabilityText = "";
+        const probabilityText =
+            prediction.probability !== null &&
+            prediction.probability !== undefined
+                ? `
+                    <p class="prediction-message">
+                        Synthetic demonstration probability:
+                        <strong>${escapeHTML(prediction.probability)}%</strong>
+                    </p>
+                `
+                : `
+                    <p class="prediction-message">
+                        Probability is currently unavailable.
+                    </p>
+                `;
 
-        if (prediction.probability !== null) {
-
-            probabilityText = `
-                <p class="prediction-message">
-                    Predicted likelihood of missing a dose:
-                    <strong>${prediction.probability}%</strong>
-                </p>
-            `;
-
-        }
-
-        let modelStatus = prediction.model_trained
-            ? "Random Forest model trained"
-            : "Waiting for sufficient historical data";
+        const modelStatus = prediction.model_trained
+            ? "Random Forest model trained on synthetic data"
+            : "Model unavailable";
 
         card.innerHTML = `
-
             <h3>${escapeHTML(prediction.medicine_name)}</h3>
 
             <span class="risk-label ${riskClass}">
-                ${escapeHTML(prediction.risk)}
+                ${escapeHTML(risk)} Risk
             </span>
 
             ${probabilityText}
@@ -475,15 +398,18 @@ function displayPredictions(predictions) {
             </p>
 
             <p class="prediction-note">
-                ${modelStatus}
+                ${escapeHTML(modelStatus)}
             </p>
 
+            <p class="prediction-note">
+                Source: ${escapeHTML(
+                    prediction.prediction_source || "Synthetic Data – Demo Only"
+                )}
+            </p>
         `;
 
         predictionList.appendChild(card);
-
     });
-
 }
 
 
@@ -492,9 +418,7 @@ function displayPredictions(predictions) {
 // ==========================================
 
 function escapeHTML(value) {
-
     return String(value ?? "").replace(/[&<>"']/g, function(character) {
-
         const entities = {
             "&": "&amp;",
             "<": "&lt;",
@@ -504,9 +428,7 @@ function escapeHTML(value) {
         };
 
         return entities[character];
-
     });
-
 }
 
 
@@ -515,7 +437,5 @@ function escapeHTML(value) {
 // ==========================================
 
 document.addEventListener("DOMContentLoaded", function() {
-
     loadMedicines();
-
 });

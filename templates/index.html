@@ -1,6 +1,7 @@
 
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -33,6 +34,7 @@
         .prediction-heading p {
             color: #777;
             font-size: 14px;
+            line-height: 1.6;
         }
 
         .prediction-list {
@@ -90,7 +92,17 @@
             margin-top: 16px;
             font-size: 12px;
             color: #888;
-            line-height: 1.5;
+            line-height: 1.6;
+        }
+
+        .prediction-disclaimer {
+            margin-top: 18px;
+            padding: 14px 16px;
+            background: #f5f5f5;
+            border-radius: 10px;
+            color: #666;
+            font-size: 13px;
+            line-height: 1.6;
         }
     </style>
 </head>
@@ -127,6 +139,10 @@
             </a>
 
         </nav>
+
+        <div class="sidebar-logout">
+            <a href="{{ url_for('logout') }}">↪ Logout</a>
+        </div>
 
         <div class="sidebar-bottom">
 
@@ -320,7 +336,7 @@
         </section>
 
 
-        <!-- MACHINE LEARNING PREDICTIONS -->
+        <!-- AI-POWERED MEDICINE ADHERENCE -->
         <section class="prediction-section">
 
             <div class="prediction-heading">
@@ -328,28 +344,46 @@
                 <h2>✧ AI-Powered Medicine Adherence</h2>
 
                 <p>
-                    Machine learning analyses previous medicine-taking
-                    patterns to estimate the likelihood of missing a dose.
+                    A Random Forest machine learning model generates
+                    demonstration predictions using artificially
+                    generated training data.
+                </p>
+
+                <p>
+                    Model: Random Forest Classifier |
+                    Data Source: Synthetic Dataset
                 </p>
 
             </div>
 
-            <!-- JavaScript loads predictions here -->
             <div id="predictionList" class="prediction-list">
 
                 <div class="prediction-card">
+
                     <h3>Loading predictions...</h3>
+
                     <p class="prediction-message">
-                        Please wait while we analyse your medicine history.
+                        Please wait while the Random Forest model
+                        generates synthetic demonstration predictions.
                     </p>
+
                 </div>
 
             </div>
 
-            <p class="prediction-note">
-                Predictions are estimates based on recorded medicine history.
-                They are not medical advice or a guarantee of future behaviour.
-            </p>
+            <div class="prediction-disclaimer">
+
+                <strong>Demonstration Only:</strong>
+
+                These predictions are generated using artificial
+                data for project demonstration purposes. They are
+                not based on actual medicine-taking history and
+                do not represent a person's real-world likelihood
+                of missing a dose. The results are not medically
+                validated and must not be used for healthcare
+                decisions or as medical advice.
+
+            </div>
 
         </section>
 

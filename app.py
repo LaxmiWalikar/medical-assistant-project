@@ -1,13 +1,50 @@
+from flask import (
+    Flask,
+    render_template,
+    request,
+    jsonify,
+    redirect,
+    url_for,
+    session
+)
 
-from flask import Flask, render_template, request, jsonify
+from werkzeug.security import (
+    generate_password_hash,
+    check_password_hash
+)
+
+from functools import wraps
 import sqlite3
-from datetime import datetime, date, time
+import os
 
-from ml_model import predict_missed_dose
+from ml_model import predict_synthetic_medicine
+
 
 app = Flask(__name__)
 
+app.secret_key = os.environ.get(
+    "SECRET_KEY",
+    "medassist-development-key"
+)
+
 DATABASE = "database.db"
+
+
+# ==========================================
+# LOGIN REQUIRED DECORATOR
+# ==========================================
+
+def login_required(route_function):
+
+    @wraps(route_function)
+    def wrapper(*args, **kwargs):
+
+        if "user_id" not in session:
+            return redirect(url_for("login"))
+
+        return route_function(*args, **kwargs)
+
+    return wrapper
 
 
 # ==========================================
@@ -15,9 +52,11 @@ DATABASE = "database.db"
 # ==========================================
 
 def get_db_connection():
+
     connection = sqlite3.connect(DATABASE)
     connection.row_factory = sqlite3.Row
     connection.execute("PRAGMA foreign_keys = ON")
+
     return connection
 
 
@@ -29,18 +68,27 @@ def create_table():
 
     connection = get_db_connection()
 
-    # Medicine details
+    connection.execute("""
+        CREATE TABLE IF NOT EXISTS users (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            email TEXT NOT NULL UNIQUE,
+            password TEXT NOT NULL
+        )
+    """)
+
     connection.execute("""
         CREATE TABLE IF NOT EXISTS medicines (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             name TEXT NOT NULL,
             dosage TEXT NOT NULL,
             time TEXT NOT NULL,
-            status TEXT DEFAULT 'Upcoming'
+            status TEXT DEFAULT 'Upcoming',
+            user_id INTEGER,
+            FOREIGN KEY (user_id) REFERENCES users(id)
         )
     """)
 
-    # Historical dose records for ML training
     connection.execute("""
         CREATE TABLE IF NOT EXISTS dose_history (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -66,19 +114,120 @@ def create_table():
 # HTML PAGE ROUTES
 # ==========================================
 
-@app.route("/")
-def home():
-    return render_template("index.html")
-
-
 @app.route("/medicines")
+@login_required
 def medicines_page():
+
     return render_template("medicines.html")
 
 
 @app.route("/reminders")
+@login_required
 def reminders_page():
+
     return render_template("reminders.html")
+
+
+# ==========================================
+# LOGIN AND REGISTER
+# ==========================================
+
+@app.route("/register", methods=["GET", "POST"])
+def register():
+
+    if request.method == "POST":
+
+        name = request.form.get("name")
+        email = request.form.get("email")
+        password = request.form.get("password")
+        confirm_password = request.form.get("confirm_password")
+
+        if password != confirm_password:
+
+            return render_template(
+                "register.html",
+                error="Passwords do not match"
+            )
+
+        connection = get_db_connection()
+
+        try:
+
+            connection.execute("""
+                INSERT INTO users (name, email, password)
+                VALUES (?, ?, ?)
+            """, (
+                name,
+                email,
+                generate_password_hash(password)
+            ))
+
+            connection.commit()
+
+        except sqlite3.IntegrityError:
+
+            connection.close()
+
+            return render_template(
+                "register.html",
+                error="Email already registered"
+            )
+
+        connection.close()
+
+        return redirect(url_for("login"))
+
+    return render_template("register.html")
+
+
+@app.route("/login", methods=["GET", "POST"])
+def login():
+
+    if request.method == "POST":
+
+        email = request.form.get("email")
+        password = request.form.get("password")
+
+        connection = get_db_connection()
+
+        user = connection.execute("""
+            SELECT * FROM users
+            WHERE email = ?
+        """, (email,)).fetchone()
+
+        connection.close()
+
+        if user and check_password_hash(
+            user["password"],
+            password
+        ):
+
+            session["user_id"] = user["id"]
+
+            return redirect(url_for("home"))
+
+        return render_template(
+            "login.html",
+            error="Invalid email or password"
+        )
+
+    return render_template("login.html")
+
+
+@app.route("/logout")
+@login_required
+def logout():
+
+    session.clear()
+
+    return redirect(url_for("login"))
+
+
+@app.route("/")
+@login_required
+def home():
+
+    return render_template("index.html")
 
 
 # ==========================================
@@ -86,6 +235,7 @@ def reminders_page():
 # ==========================================
 
 @app.route("/add_medicine", methods=["POST"])
+@login_required
 def add_medicine():
 
     data = request.get_json(silent=True) or {}
@@ -95,6 +245,7 @@ def add_medicine():
     medicine_time = data.get("time")
 
     if not name or not dosage or not medicine_time:
+
         return jsonify({
             "error": "All fields are required"
         }), 400
@@ -102,9 +253,14 @@ def add_medicine():
     connection = get_db_connection()
 
     connection.execute("""
-        INSERT INTO medicines (name, dosage, time)
-        VALUES (?, ?, ?)
-    """, (name, dosage, medicine_time))
+        INSERT INTO medicines (name, dosage, time, user_id)
+        VALUES (?, ?, ?, ?)
+    """, (
+        name,
+        dosage,
+        medicine_time,
+        session["user_id"]
+    ))
 
     connection.commit()
     connection.close()
@@ -119,14 +275,16 @@ def add_medicine():
 # ==========================================
 
 @app.route("/get_medicines", methods=["GET"])
+@login_required
 def get_medicines():
 
     connection = get_db_connection()
 
     medicines = connection.execute("""
         SELECT * FROM medicines
+        WHERE user_id = ?
         ORDER BY id DESC
-    """).fetchall()
+    """, (session["user_id"],)).fetchall()
 
     connection.close()
 
@@ -143,23 +301,34 @@ def get_medicines():
     "/delete_medicine/<int:medicine_id>",
     methods=["DELETE"]
 )
+@login_required
 def delete_medicine(medicine_id):
 
     connection = get_db_connection()
 
-    medicine = connection.execute(
-        "SELECT id FROM medicines WHERE id = ?",
-        (medicine_id,)
-    ).fetchone()
+    medicine = connection.execute("""
+        SELECT id FROM medicines
+        WHERE id = ? AND user_id = ?
+    """, (
+        medicine_id,
+        session["user_id"]
+    )).fetchone()
 
     if medicine is None:
-        connection.close()
-        return jsonify({"error": "Medicine not found"}), 404
 
-    connection.execute(
-        "DELETE FROM medicines WHERE id = ?",
-        (medicine_id,)
-    )
+        connection.close()
+
+        return jsonify({
+            "error": "Medicine not found"
+        }), 404
+
+    connection.execute("""
+        DELETE FROM medicines
+        WHERE id = ? AND user_id = ?
+    """, (
+        medicine_id,
+        session["user_id"]
+    ))
 
     connection.commit()
     connection.close()
@@ -178,9 +347,11 @@ def delete_medicine(medicine_id):
     "/update_status/<int:medicine_id>",
     methods=["PUT"]
 )
+@login_required
 def update_status(medicine_id):
 
     data = request.get_json(silent=True) or {}
+
     status = data.get("status")
 
     allowed_statuses = [
@@ -191,6 +362,7 @@ def update_status(medicine_id):
     ]
 
     if status not in allowed_statuses:
+
         return jsonify({
             "error": "Invalid status"
         }), 400
@@ -198,25 +370,33 @@ def update_status(medicine_id):
     connection = get_db_connection()
 
     medicine = connection.execute("""
-        SELECT id, time
-        FROM medicines
-        WHERE id = ?
-    """, (medicine_id,)).fetchone()
+        SELECT id, time FROM medicines
+        WHERE id = ? AND user_id = ?
+    """, (
+        medicine_id,
+        session["user_id"]
+    )).fetchone()
 
     if medicine is None:
+
         connection.close()
+
         return jsonify({
             "error": "Medicine not found"
         }), 404
 
-    # Get today's scheduled date and medicine time
+    from datetime import datetime, date, time
+
     try:
+
         scheduled_time = time.fromisoformat(
             medicine["time"]
         )
 
     except ValueError:
+
         connection.close()
+
         return jsonify({
             "error": "Invalid medicine time in database"
         }), 400
@@ -226,15 +406,16 @@ def update_status(medicine_id):
         scheduled_time
     ).isoformat(timespec="seconds")
 
-    # Update current medicine status
     connection.execute("""
         UPDATE medicines
         SET status = ?
-        WHERE id = ?
-    """, (status, medicine_id))
+        WHERE id = ? AND user_id = ?
+    """, (
+        status,
+        medicine_id,
+        session["user_id"]
+    ))
 
-    # Record or update the dose history.
-    # Repeated snoozes update the same scheduled dose.
     connection.execute("""
         INSERT INTO dose_history (
             medicine_id,
@@ -271,118 +452,82 @@ def update_status(medicine_id):
 
 
 # ==========================================
-# MACHINE LEARNING PREDICTION
+# SYNTHETIC ML PREDICTION FOR ONE MEDICINE
 # ==========================================
 
 @app.route(
     "/predict_missed/<int:medicine_id>",
     methods=["GET"]
 )
+@login_required
 def predict_missed(medicine_id):
 
     connection = get_db_connection()
 
     medicine = connection.execute("""
-        SELECT * FROM medicines
-        WHERE id = ?
-    """, (medicine_id,)).fetchone()
+        SELECT id, name FROM medicines
+        WHERE id = ? AND user_id = ?
+    """, (
+        medicine_id,
+        session["user_id"]
+    )).fetchone()
+
+    connection.close()
 
     if medicine is None:
-        connection.close()
+
         return jsonify({
             "error": "Medicine not found"
         }), 404
 
-    history_rows = connection.execute("""
-        SELECT
-            medicine_id,
-            scheduled_datetime,
-            status,
-            snooze_count
-        FROM dose_history
-        ORDER BY scheduled_datetime ASC
-    """).fetchall()
-
-    history = [
-        dict(row) for row in history_rows
-    ]
-
-    connection.close()
-
     try:
-        scheduled_time = datetime.combine(
-            date.today(),
-            time.fromisoformat(medicine["time"])
-        )
 
-        result = predict_missed_dose(
-            history,
-            scheduled_time,
+        result = predict_synthetic_medicine(
             medicine_id
         )
 
+        result["medicine_id"] = medicine["id"]
         result["medicine_name"] = medicine["name"]
-        result["medicine_id"] = medicine_id
 
         return jsonify(result)
 
-    except Exception as error:
+    except Exception:
+
         app.logger.exception(
-            "Prediction failed for medicine %s",
+            "Synthetic prediction failed for medicine %s",
             medicine_id
         )
 
         return jsonify({
-            "error": "Unable to generate prediction",
-            "details": str(error)
+            "error": "Unable to generate synthetic prediction"
         }), 500
 
 
 # ==========================================
-# GET PREDICTIONS FOR ALL MEDICINES
+# GET SYNTHETIC PREDICTIONS FOR ALL MEDICINES
 # ==========================================
 
+
 @app.route("/get_predictions", methods=["GET"])
+@login_required
 def get_predictions():
 
     connection = get_db_connection()
 
     medicines = connection.execute("""
-        SELECT * FROM medicines
+        SELECT id, name
+        FROM medicines
+        WHERE user_id = ?
         ORDER BY id DESC
-    """).fetchall()
-
-    history_rows = connection.execute("""
-        SELECT
-            medicine_id,
-            scheduled_datetime,
-            status,
-            snooze_count
-        FROM dose_history
-        ORDER BY scheduled_datetime ASC
-    """).fetchall()
-
-    history = [
-        dict(row) for row in history_rows
-    ]
+    """, (session["user_id"],)).fetchall()
 
     connection.close()
 
     predictions = []
 
     for medicine in medicines:
-
         try:
-            scheduled_time = datetime.combine(
-                date.today(),
-                time.fromisoformat(medicine["time"])
-            )
-
-            result = predict_missed_dose(
-                history,
-                scheduled_time,
-                medicine["id"]
-            )
+            result = predict_synthetic_medicine(medicine["id"])
 
             result["medicine_id"] = medicine["id"]
             result["medicine_name"] = medicine["name"]
@@ -391,11 +536,12 @@ def get_predictions():
 
         except Exception:
             app.logger.exception(
-                "Prediction failed for medicine %s",
+                "Synthetic prediction failed for medicine %s",
                 medicine["id"]
             )
 
     return jsonify(predictions)
+
 
 
 # ==========================================

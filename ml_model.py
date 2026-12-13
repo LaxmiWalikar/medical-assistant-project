@@ -1,131 +1,183 @@
-
-from datetime import datetime
-from collections import defaultdict
-import random
+from functools import lru_cache
 import math
+import random
 
 from sklearn.ensemble import RandomForestClassifier
+from sklearn.model_selection import train_test_split
+from sklearn.metrics import (
+    accuracy_score,
+    precision_score,
+    recall_score,
+    f1_score
+)
 
 
 FEATURES = [
     "missed_before",
     "snoozed_before",
     "dose_hour",
-    "day_of_week"
+    "day_of_week",
+    "recent_missed_rate",
+    "recent_snoozed_count"
 ]
 
 
-def build_training_data(history):
-    records = sorted(
-        history,
-        key=lambda row: row["scheduled_datetime"]
-    )
+# ==========================================
+# GENERATE SYNTHETIC TRAINING DATA
+# ==========================================
 
-    missed_counts = defaultdict(int)
-    snoozed_counts = defaultdict(int)
+def build_synthetic_demo_data(
+    n_samples=2000,
+    random_state=42
+):
+
+    rng = random.Random(random_state)
 
     X = []
     y = []
 
-    for record in records:
-        medicine_id = record["medicine_id"]
+    for _ in range(n_samples):
 
-        scheduled_time = datetime.fromisoformat(
-            record["scheduled_datetime"]
+        missed_before = rng.randint(0, 8)
+        snoozed_before = rng.randint(0, 8)
+        dose_hour = rng.randint(0, 23)
+        day_of_week = rng.randint(0, 6)
+
+        recent_missed_rate = round(
+            rng.uniform(0, 1), 2
         )
 
-        features = [
-            missed_counts[medicine_id],
-            snoozed_counts[medicine_id],
-            scheduled_time.hour,
-            scheduled_time.weekday()
-        ]
+        recent_snoozed_count = rng.randint(0, 10)
 
-        status = record["status"]
-
-        if status in ("Taken", "Missed"):
-            X.append(features)
-            y.append(1 if status == "Missed" else 0)
-
-        if status == "Missed":
-            missed_counts[medicine_id] += 1
-
-        snoozed_counts[medicine_id] += int(
-            record["snooze_count"] or 0
+        score = (
+            -3.0
+            + 0.45 * missed_before
+            + 0.20 * snoozed_before
+            + 2.0 * recent_missed_rate
+            + 0.12 * recent_snoozed_count
+            + (0.45 if dose_hour < 6 else 0)
+            + (0.20 if dose_hour >= 22 else 0)
         )
+
+        probability = 1 / (1 + math.exp(-score))
+
+        label = 1 if rng.random() < probability else 0
+
+        X.append([
+            missed_before,
+            snoozed_before,
+            dose_hour,
+            day_of_week,
+            recent_missed_rate,
+            recent_snoozed_count
+        ])
+
+        y.append(label)
 
     return X, y
 
 
-def build_demo_training_data():
-    X = []
-    y = []
-
-    rng = random.Random(42)
-
-    for missed in range(7):
-        for snoozed in range(4):
-            for hour in range(24):
-                for day in range(7):
-
-                    score = (
-                        -3.0
-                        + missed * 0.85
-                        + snoozed * 0.45
-                        + (hour - 12) * 0.04
-                        + (day - 3) * 0.08
-                    )
-
-                    probability = 1 / (
-                        1 + math.exp(-score)
-                    )
-
-                    label = (
-                        1 if rng.random() < probability else 0
-                    )
-
-                    X.append([
-                        missed,
-                        snoozed,
-                        hour,
-                        day
-                    ])
-
-                    y.append(label)
-
-    return X, y
-
+# ==========================================
+# TRAIN RANDOM FOREST MODEL
+# ==========================================
 
 def train_model(X, y):
+
+    X_train, X_test, y_train, y_test = train_test_split(
+        X,
+        y,
+        test_size=0.2,
+        random_state=42,
+        stratify=y
+    )
+
     model = RandomForestClassifier(
-        n_estimators=150,
+        n_estimators=200,
         max_depth=8,
-        min_samples_leaf=8,
+        min_samples_leaf=3,
+        class_weight="balanced",
         random_state=42
     )
 
+    model.fit(X_train, y_train)
+
+    predictions = model.predict(X_test)
+
+    print("\nSYNTHETIC RANDOM FOREST EVALUATION")
+    print("----------------------------------")
+    print("Training records:", len(X_train))
+    print("Testing records:", len(X_test))
+    print("Accuracy:", accuracy_score(y_test, predictions))
+    print(
+        "Precision:",
+        precision_score(y_test, predictions, zero_division=0)
+    )
+    print(
+        "Recall:",
+        recall_score(y_test, predictions, zero_division=0)
+    )
+    print(
+        "F1 Score:",
+        f1_score(y_test, predictions, zero_division=0)
+    )
+
+    # Train the final model on all synthetic records.
     model.fit(X, y)
 
     return model
 
 
-def make_prediction(
-    model,
-    missed_before,
-    snoozed_before,
-    scheduled_time
-):
-    if isinstance(scheduled_time, str):
-        scheduled_time = datetime.fromisoformat(
-            scheduled_time
-        )
+# ==========================================
+# TRAIN MODEL ONLY ONCE
+# ==========================================
 
-    features = [[
-        missed_before,
-        snoozed_before,
-        scheduled_time.hour,
-        scheduled_time.weekday()
+@lru_cache(maxsize=1)
+def train_synthetic_demo_model():
+
+    X, y = build_synthetic_demo_data(
+        n_samples=2000,
+        random_state=42
+    )
+
+    print("\nSYNTHETIC DATA MODEL")
+    print("--------------------")
+    print("Total synthetic records:", len(X))
+    print("Missed labels:", sum(y))
+    print("Taken labels:", len(y) - sum(y))
+
+    return train_model(X, y)
+
+
+# ==========================================
+# GENERATE SYNTHETIC INPUT FOR A MEDICINE
+# ==========================================
+
+def build_synthetic_prediction_input(medicine_id):
+
+    # Each medicine gets a repeatable artificial scenario.
+    rng = random.Random(10000 + int(medicine_id))
+
+    return [[
+        rng.randint(0, 8),
+        rng.randint(0, 8),
+        rng.randint(0, 23),
+        rng.randint(0, 6),
+        round(rng.uniform(0, 1), 2),
+        rng.randint(0, 10)
     ]]
+
+
+# ==========================================
+# PREDICT USING SYNTHETIC DATA ONLY
+# ==========================================
+
+def predict_synthetic_medicine(medicine_id):
+
+    model = train_synthetic_demo_model()
+
+    features = build_synthetic_prediction_input(
+        medicine_id
+    )
 
     probabilities = model.predict_proba(features)[0]
 
@@ -145,92 +197,13 @@ def make_prediction(
     return {
         "model_trained": True,
         "prediction_available": True,
+        "prediction_source": "Synthetic Data – Demo Only",
         "risk": risk,
-        "probability": percentage
-    }
-
-
-def predict_missed_dose(
-    history,
-    scheduled_time,
-    medicine_id,
-    demo_mode=True
-):
-    if isinstance(scheduled_time, str):
-        scheduled_time = datetime.fromisoformat(
-            scheduled_time
+        "probability": percentage,
+        "message": (
+            "This demonstration prediction was generated "
+            "using a Random Forest model trained on artificial "
+            "data. It does not represent actual medicine-taking "
+            "behaviour or provide medical advice."
         )
-
-    X, y = build_training_data(history)
-
-    missed_samples = sum(y)
-    taken_samples = len(y) - missed_samples
-
-    medicine_history = [
-        row for row in history
-        if row["medicine_id"] == medicine_id
-    ]
-
-    missed_before = sum(
-        1 for row in medicine_history
-        if row["status"] == "Missed"
-    )
-
-    snoozed_before = sum(
-        int(row["snooze_count"] or 0)
-        for row in medicine_history
-    )
-
-    if (
-        len(y) >= 12
-        and missed_samples >= 3
-        and taken_samples >= 3
-    ):
-        model = train_model(X, y)
-
-        result = make_prediction(
-            model,
-            missed_before,
-            snoozed_before,
-            scheduled_time
-        )
-
-        result["prediction_source"] = "Real History"
-
-        result["message"] = (
-            "Prediction generated from recorded medicine history. "
-            "This model is experimental and not clinically validated."
-        )
-
-        return result
-
-    if demo_mode:
-        demo_X, demo_y = build_demo_training_data()
-
-        model = train_model(demo_X, demo_y)
-
-        result = make_prediction(
-            model,
-            missed_before,
-            snoozed_before,
-            scheduled_time
-        )
-
-        result["prediction_source"] = "Synthetic Demo Data"
-
-        result["message"] = (
-            "DEMO ONLY: This illustrative prediction uses "
-            "synthetic training data, not actual medicine history. "
-            "It is not clinically validated."
-        )
-
-        return result
-
-    return {
-        "model_trained": False,
-        "prediction_available": False,
-        "prediction_source": "Insufficient Data",
-        "risk": "Insufficient Data",
-        "probability": None,
-        "message": "More historical medicine records are required."
     }
