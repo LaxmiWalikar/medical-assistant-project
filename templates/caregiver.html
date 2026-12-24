@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="{{ lang }}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Caregiver | MedAssist</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        .caregiver-container { margin-top: 25px; }
+        .caregiver-form { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; }
+        .caregiver-form label { display:block; font-weight:600; margin-bottom:7px; }
+        .caregiver-form input { width:100%; padding:12px; border:1px solid #ddd; border-radius:9px; font:inherit; }
+        .caregiver-form .full { grid-column:1/-1; }
+        .caregiver-form button, .caregiver-card button { padding:11px 18px; border:0; border-radius:8px; background:#6b4bd1; color:white; cursor:pointer; font-weight:600; }
+        .caregiver-info { background:#f1edff; border-radius:16px; padding:22px; margin:20px 0; }
+        .caregiver-card { background:white; border:1px solid #e8e8ef; border-radius:15px; padding:22px; margin-bottom:16px; box-shadow:0 4px 15px rgba(0,0,0,.04); }
+        .caregiver-card p { margin:8px 0; color:#666; }
+        .caregiver-card button:disabled { background:#999; cursor:default; }
+        .alert-status { display:inline-block; padding:6px 12px; border-radius:20px; background:#fff0d9; color:#a46100; font-size:13px; font-weight:700; }
+        .alert-status.resolved { background:#e1f7e9; color:#187a3b; }
+        .empty-alerts { background:white; border-radius:15px; padding:40px 20px; text-align:center; }
+        @media(max-width:650px) { .caregiver-form { grid-template-columns:1fr; } .caregiver-form .full { grid-column:auto; } }
+    </style>
+    <script src="{{ url_for('static', filename='i18n.js') }}"></script>
+</head>
+<body>
+<div class="app-container">
+    <aside class="sidebar">
+        <div class="logo"><div class="logo-icon">✚</div><div><h2>MedAssist</h2><span>SMART HEALTHCARE</span></div></div>
+        <p class="menu-heading">MENU</p>
+        <nav class="sidebar-nav">
+            <a href="/" class="nav-link"><span>▦</span> Dashboard</a>
+            <a href="/medicines" class="nav-link"><span>💊</span> My Medicines</a>
+            <a href="/reminders" class="nav-link"><span>◷</span> Reminders</a>
+            <a href="/caregiver" class="nav-link active"><span>♥</span> Caregiver</a>
+        </nav>
+        <div class="sidebar-bottom"><div class="help-card"><div class="help-icon">♥</div><h3>Stay Healthy!</h3><p>Small steps every day make a healthier life.</p></div><p class="sidebar-footer">MedAssist © 2026</p></div>
+    </aside>
+    <main class="main-content">
+        <header class="topbar"><div><p class="breadcrumb">Pages / Caregiver</p><h2>Caregiver Management</h2></div><div class="profile"><div class="profile-icon">👤</div><div><h4>Welcome!</h4><span>Patient account</span></div></div></header>
+        <section class="page-intro"><div><span class="welcome-tag">PATIENT SUPPORT</span><h1>Caregiver Dashboard</h1><p>Add a trusted caregiver and review medicine follow-up alerts.</p></div><div class="intro-icon">♥</div></section>
+        <section class="dashboard-panel caregiver-container">
+            <div class="panel-heading"><div><h2>Caregiver Details</h2><p>These details are used for medicine follow-up emails.</p></div></div>
+            <form id="caregiverForm" class="caregiver-form">
+                <div><label for="caregiverName">Caregiver name *</label><input id="caregiverName" name="name" required maxlength="100" placeholder="Enter caregiver name"></div>
+                <div><label for="caregiverEmail">Caregiver email *</label><input id="caregiverEmail" name="email" type="email" required maxlength="254" placeholder="name@example.com"></div>
+                <div><label for="caregiverPhone">Phone number</label><input id="caregiverPhone" name="phone" type="tel" maxlength="30" placeholder="Optional phone number"></div>
+                <div><label for="caregiverRelationship">Relationship</label><input id="caregiverRelationship" name="relationship" maxlength="50" placeholder="e.g. Parent, sibling"></div>
+                <div class="full"><button type="submit">Save Caregiver Details</button><p id="caregiverFormMessage" role="status"></p></div>
+            </form>
+        </section>
+        <section class="caregiver-info"><h3>How caregiver alerts work</h3><p>After three unanswered reminder attempts, MedAssist schedules a follow-up after 30 minutes. If the medicine is still eligible for follow-up, an alert appears below. If Gmail is configured, an email is sent to the caregiver's saved email address.</p></section>
+        <section class="dashboard-panel caregiver-container">
+            <div class="panel-heading"><div><h2>Caregiver Notifications</h2><p>Alerts requiring attention.</p></div><span class="reminder-icon">🔔</span></div>
+            <div id="caregiverAlertList"><div class="empty-alerts">Loading caregiver alerts...</div></div>
+        </section>
+        <footer class="page-footer">Made with care ♥ | MedAssist Caregiver System</footer>
+    </main>
+</div>
+<script src="{{ url_for('static', filename='caregiver.js') }}"></script>
+</body>
+</html>

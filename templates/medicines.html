@@ -1,6 +1,6 @@
 
 <!DOCTYPE html>
-<html lang="en">
+<html lang="{{ lang }}">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -12,6 +12,7 @@
 
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
           rel="stylesheet">
+    <script src="{{ url_for('static', filename='i18n.js') }}"></script>
 </head>
 
 <body>
@@ -101,6 +102,14 @@
                 <span class="form-icon">＋</span>
             </div>
 
+            <div class="form-group">
+                <label for="labelImage">Scan medicine strip or box</label>
+                <input type="file" id="labelImage" accept="image/jpeg,image/png,image/webp">
+                <p>The photo is sent to Google Gemini. Check every detail against the pack before saving.</p>
+                <button type="button" id="scanButton" class="primary-button">Scan Label</button>
+                <p id="scanStatus" role="status"></p>
+            </div>
+
             <form id="medicineForm" class="medicine-form">
 
                 <div class="form-group">
@@ -129,6 +138,18 @@
                         required>
                 </div>
 
+                <div class="form-group">
+                    <label for="strength">Strength</label>
+                    <input type="text" id="strength" maxlength="100">
+                </div>
+                <div class="form-group">
+                    <label for="manufacturer">Manufacturer</label>
+                    <input type="text" id="manufacturer" maxlength="100">
+                </div>
+                <div class="form-group">
+                    <label for="expiryDate">Expiry date</label>
+                    <input type="text" id="expiryDate" maxlength="100">
+                </div>
                 <button type="submit" class="primary-button">
                     + Add Medicine
                 </button>
@@ -170,6 +191,7 @@
 </div>
 
 <script src="{{ url_for('static', filename='script.js') }}"></script>
+<script src="{{ url_for('static', filename='scanner.js') }}"></script>
 
 </body>
 </html>

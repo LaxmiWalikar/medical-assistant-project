@@ -1,6 +1,7 @@
 
 <!DOCTYPE html>
-<html lang="en">
+<html lang="{{ lang }}">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -12,6 +13,7 @@
 
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
           rel="stylesheet">
+    <script src="{{ url_for('static', filename='i18n.js') }}"></script>
 </head>
 
 <body>
@@ -43,6 +45,10 @@
 
             <a href="/reminders" class="nav-link active">
                 <span>◷</span> Reminders
+            </a>
+
+            <a href="/caregiver" class="nav-link">
+                <span>♥</span> Caregiver Alerts
             </a>
 
         </nav>
@@ -99,6 +105,24 @@
             </div>
 
             <div class="intro-icon">🔔</div>
+
+        </section>
+
+
+        <!-- ENABLE REMINDER SOUND -->
+        <section class="dashboard-panel sound-control">
+
+            <div>
+                <h3>Reminder Sound</h3>
+
+                <p id="soundStatus">
+                    Reminder sound is disabled.
+                </p>
+            </div>
+
+            <button type="button" id="enableSoundButton">
+                🔊 Enable Reminder Sound
+            </button>
 
         </section>
 
@@ -160,10 +184,12 @@
 
 
         <!-- ALARM AREA -->
-        <section class="dashboard-panel alarm-panel" id="alarmBox"
+        <section class="dashboard-panel alarm-panel"
+                 id="alarmBox"
                  style="display: none;">
 
             <div class="alarm-heading">
+
                 <div class="alarm-large-icon">🔔</div>
 
                 <div>
@@ -171,26 +197,32 @@
                     <h2>Time to Take Your Medicine!</h2>
                     <p>Please respond to this reminder.</p>
                 </div>
+
             </div>
 
             <div class="alarm-details">
-                <h3 id="alarmMedicineName">Medicine Name</h3>
-                <p id="alarmDosage">Dosage</p>
+
+                <h3 id="alarmMedicineName" translate="no">Medicine Name</h3>
+                <p id="alarmDosage" translate="no">Dosage</p>
+
             </div>
 
             <div class="alarm-actions">
 
-                <button type="button" id="takenButton"
+                <button type="button"
+                        id="takenButton"
                         class="taken-button">
                     ✓ Taken
                 </button>
 
-                <button type="button" id="snoozeButton"
+                <button type="button"
+                        id="snoozeButton"
                         class="snooze-button">
                     ◷ Snooze 10 min
                 </button>
 
-                <button type="button" id="missedButton"
+                <button type="button"
+                        id="missedButton"
                         class="missed-button">
                     ✕ Not Available
                 </button>
@@ -220,6 +252,7 @@
         </section>
 
 
+        <!-- FOOTER -->
         <footer class="page-footer">
             Made with care ♥ | MedAssist Medicine Reminder System
         </footer>
@@ -228,6 +261,8 @@
 
 </div>
 
+
+<!-- JAVASCRIPT -->
 <script src="{{ url_for('static', filename='script.js') }}"></script>
 
 </body>
